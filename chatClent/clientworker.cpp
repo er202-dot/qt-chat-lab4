@@ -33,6 +33,11 @@ bool ClientWorker::isConnected() const
     return m_clientSocket->state() == QAbstractSocket::ConnectedState;
 }
 
+void ClientWorker::setUserName(const QString &name)
+{
+    m_userName = name;
+}
+
 void ClientWorker::sendMessage(const QString &text, const QString &type)
 {
     if (m_clientSocket->state() != QAbstractSocket::ConnectedState)
@@ -44,6 +49,7 @@ void ClientWorker::sendMessage(const QString &text, const QString &type)
 
         QJsonObject message;
         message["type"] = type;
+        message["sender"] = m_userName;
         message["text"] = text;
 
         clientStream << QJsonDocument(message).toJson();

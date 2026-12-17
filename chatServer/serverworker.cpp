@@ -15,21 +15,53 @@ bool ServerWorker::setSocketDescriptor(qintptr socketDescriptor)
     return m_serverSocket->setSocketDescriptor(socketDescriptor);
 }
 
+QString ServerWorker::peerAddress() const
+{
+    return m_serverSocket->peerAddress().toString();
+}
+
+quint16 ServerWorker::peerPort() const
+{
+    return m_serverSocket->peerPort();
+}
+
 void ServerWorker::onReadyRead()
 {
     QByteArray jsonData;
     QDataStream socketStream(m_serverSocket);
     socketStream.setVersion(QDataStream::Qt_6_11);
-    // start an infinite loop
+    // 循环读取，一次 readyRead 可能包含多条完整消息
     for (;;){
         socketStream.startTransaction();
         socketStream >> jsonData;
-        if (socketStream.commitTransaction()) {
-            emit logMessage(QString::fromUtf8(jsonData));
-            sendMessage("I recieved message");
-        }else {
+        if (!socketStream.commitTransaction())
             break;
+
+        // 解析 JSON
+        QJsonParseError parseError;
+        const QJsonDocument jsonDoc = QJsonDocument::fromJson(jsonData, &parseError);
+        if (parseError.error != QJsonParseError::NoError) {
+            emit logMessage("JSON 解析失败：" + parseError.errorString());
+            continue;
         }
+        if (!jsonDoc.isObject()) {
+            emit logMessage("收到的数据不是 JSON 对象");
+            continue;
+        }
+
+        // 取出 sender / type / text 字段
+        const QJsonObject message = jsonDoc.object();
+        const QString type = message.value("type").toString();
+        const QString text = message.value("text").toString();
+        QString sender = message.value("sender").toString();
+        if (sender.isEmpty())
+            sender = "未知用户";
+        if (type == "message")
+            emit logMessage(QString("用户 %1 发送消息：%2").arg(sender, text));
+        else
+            emit logMessage(QString("用户 %1 发送[%2]：%3").arg(sender, type, text));
+
+        sendMessage("I received message");
     }
 }
 
@@ -41,7 +73,7 @@ void ServerWorker::sendMessage(const QString &text, const QString &type)
     if (!text.isEmpty()) {
         // create a QDataStream operating on the socket
         QDataStream serverStream(m_serverSocket);
-        serverStream.setVersion(QDataStream::Qt_5_12);
+        serverStream.setVersion(QDataStream::Qt_6_11);
 
      // Create the JSON we want to send
         QJsonObject message;

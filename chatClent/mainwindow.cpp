@@ -47,6 +47,9 @@ void MainWindow::on_loginButton_clicked()
         return;
     }
 
+    // 记住昵称，随每条消息一起发送给服务器
+    m_client->setUserName(userName);
+
     // 连接服务器（端口与服务器端保持一致：1967）
     m_client->connectToHost(host, 1967);
 }
@@ -61,9 +64,8 @@ void MainWindow::on_sendButton_clicked()
         return;
     }
 
-    // 加上昵称前缀，发送到服务器
-    QString userName = ui->usernameEdit->text().trimmed();
-    m_client->sendMessage(userName + "：" + msg);
+    // 只发送消息正文，昵称由 ClientWorker 单独放在 sender 字段里
+    m_client->sendMessage(msg);
 
     // 清空输入框
     ui->saylineEdit->clear();

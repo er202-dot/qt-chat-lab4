@@ -11,6 +11,9 @@ class ServerWorker : public QObject
 public:
     explicit ServerWorker(QObject *parent = nullptr);
     virtual bool setSocketDescriptor(qintptr socketDescriptor);
+    // 对端地址和端口，用于在日志中标识是哪个客户端
+    QString peerAddress() const;
+    quint16 peerPort() const;
 private:
     QTcpSocket *m_serverSocket;
 
