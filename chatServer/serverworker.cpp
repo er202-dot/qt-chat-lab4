@@ -19,7 +19,7 @@ void ServerWorker::onReadyRead()
 {
     QByteArray jsonData;
     QDataStream socketStream(m_serverSocket);
-    socketStream.setVersion(QDataStream::Qt_5_12);
+    socketStream.setVersion(QDataStream::Qt_6_11);
     // start an infinite loop
     for (;;){
         socketStream.startTransaction();

@@ -24,7 +24,7 @@ void MainWindow::on_starStopButton_clicked()//服务器日志启动服务器按�
         logMessage("服务器已停止");
     }else{
         if(!m_chatServer->listen(QHostAddress::Any, 1967)){
-            QMessageBox::critical(this,"错误","无法启动服务器");
+            QMessageBox::critical(this,"错误","无法启动服务器"+ m_chatServer->errorString());
             return;
         }
             logMessage("服务器已经启动");

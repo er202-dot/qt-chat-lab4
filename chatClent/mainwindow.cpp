@@ -1,12 +1,31 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
+#include <QHostAddress>
+#include <QMessageBox>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , ui(new Ui::MainWindow)
+    , m_client(new ClientWorker(this))
 {
     ui->setupUi(this);
-    ui->stackedWidget->setCurrentWidget(ui->chatPage);
+
+    // 初始显示登录页
+    ui->stackedWidget->setCurrentWidget(ui->loginPage);
+
+    // 预填默认值，方便调试
+    ui->serverAddressEdit->setText("127.0.0.1");
+    ui->usernameEdit->setText("客户端");
+
+    // 连接 ClientWorker 的信号槽
+    connect(m_client, &ClientWorker::connected,
+            this, &MainWindow::onConnected);
+    connect(m_client, &ClientWorker::disconnected,
+            this, &MainWindow::onDisconnected);
+    connect(m_client, &ClientWorker::receivedMessage,
+            this, &MainWindow::onReceivedMessage);
+    connect(m_client, &ClientWorker::errorOccurred,
+            this, &MainWindow::onErrorOccurred);
 }
 
 MainWindow::~MainWindow()
@@ -14,21 +33,69 @@ MainWindow::~MainWindow()
     delete ui;
 }
 
-void MainWindow::on_loginButton_clicked()//登录聊天室按钮
+void MainWindow::on_loginButton_clicked()
 {
-ui->stackedWidget->setCurrentWidget(ui->chatPage);
+    QString host = ui->serverAddressEdit->text().trimmed();
+    QString userName = ui->usernameEdit->text().trimmed();
+
+    if (host.isEmpty()) {
+        QMessageBox::warning(this, "提示", "请输入服务器地址");
+        return;
+    }
+    if (userName.isEmpty()) {
+        QMessageBox::warning(this, "提示", "请输入昵称");
+        return;
+    }
+
+    // 连接服务器（端口与服务器端保持一致：1967）
+    m_client->connectToHost(host, 1967);
 }
 
-
-
-void MainWindow::on_sendButton_clicked()//聊天室发送按钮
+void MainWindow::on_sendButton_clicked()
 {
+    QString msg = ui->saylineEdit->text();
+    if (msg.isEmpty())
+        return;
+    if (!m_client->isConnected()) {
+        ui->roomtextEdit->append("尚未连接到服务器");
+        return;
+    }
 
+    // 加上昵称前缀，发送到服务器
+    QString userName = ui->usernameEdit->text().trimmed();
+    m_client->sendMessage(userName + "：" + msg);
+
+    // 清空输入框
+    ui->saylineEdit->clear();
 }
 
-
-void MainWindow::on_loginoutButton_clicked()//聊天室退出按钮
+void MainWindow::on_loginoutButton_clicked()
 {
-  ui->stackedWidget->setCurrentWidget(ui->loginPage);
+    // 断开连接
+    m_client->disconnectFromHost();
+    ui->stackedWidget->setCurrentWidget(ui->loginPage);
+    ui->roomtextEdit->clear();
+    ui->userlistWidget->clear();
 }
 
+void MainWindow::onConnected()
+{
+    ui->roomtextEdit->append("成功连接到服务器");
+    ui->stackedWidget->setCurrentWidget(ui->chatPage);
+}
+
+void MainWindow::onDisconnected()
+{
+    ui->roomtextEdit->append("已与服务器断开连接");
+}
+
+void MainWindow::onReceivedMessage(const QString &text, const QString &type)
+{
+    Q_UNUSED(type); // 基本通讯阶段暂不区分类型
+    ui->roomtextEdit->append(text);
+}
+
+void MainWindow::onErrorOccurred(const QString &err)
+{
+    QMessageBox::critical(this, "网络错误", err);
+}
