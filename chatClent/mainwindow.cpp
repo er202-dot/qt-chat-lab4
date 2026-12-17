@@ -84,6 +84,9 @@ void MainWindow::on_loginoutButton_clicked()
 
 void MainWindow::onConnected()
 {
+    // 新会话从干净状态开始，旧聊天记录和用户列表不再保留
+    ui->roomtextEdit->clear();
+    ui->userlistWidget->clear();
     ui->roomtextEdit->append("成功连接到服务器");
     // 用户列表由服务器下发 userlist 后自动填充
     ui->stackedWidget->setCurrentWidget(ui->chatPage);
@@ -91,7 +94,14 @@ void MainWindow::onConnected()
 
 void MainWindow::onDisconnected()
 {
-    ui->roomtextEdit->append("已与服务器断开连接");
+    ui->userlistWidget->clear();
+    ui->roomtextEdit->clear();
+
+    // 主动点"退出"时已经切回登录页；只有异常掉线才提示并切页
+    if (ui->stackedWidget->currentWidget() == ui->chatPage) {
+        QMessageBox::information(this, "提示", "与服务器的连接已断开");
+        ui->stackedWidget->setCurrentWidget(ui->loginPage);
+    }
 }
 
 void MainWindow::onReceivedMessage(const QString &sender, const QString &text)

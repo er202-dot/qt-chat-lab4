@@ -41,6 +41,12 @@ bool ServerWorker::isLoggedIn() const
     return !m_userName.isEmpty();
 }
 
+void ServerWorker::disconnectClient()
+{
+    if (m_serverSocket->state() != QAbstractSocket::UnconnectedState)
+        m_serverSocket->disconnectFromHost();
+}
+
 void ServerWorker::onReadyRead()
 {
     QByteArray jsonData;

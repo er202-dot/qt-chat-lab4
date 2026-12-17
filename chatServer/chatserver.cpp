@@ -102,4 +102,14 @@ void ChatServer::onUserDisconnected(ServerWorker *worker)
 void ChatServer::stopServer()
 {
     close();
+
+    // 停止服务器时断开所有客户端连接并清理用户表
+    const QVector<ServerWorker*> clients = m_clients;
+    m_clients.clear();
+    for (ServerWorker *worker : clients) {
+        // 先断开信号，避免断开过程中再次触发 onUserDisconnected
+        disconnect(worker, nullptr, this, nullptr);
+        worker->disconnectClient();
+        worker->deleteLater();
+    }
 }

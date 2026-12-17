@@ -19,6 +19,8 @@ public:
     void setUserName(const QString &name);
     QString userName() const;
     bool isLoggedIn() const;
+    // 主动断开该客户端（服务器停止时使用）
+    void disconnectClient();
 
 private:
     QTcpSocket *m_serverSocket;
