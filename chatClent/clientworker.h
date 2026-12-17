@@ -3,6 +3,8 @@
 
 #include <QObject>
 #include <QTcpSocket>
+#include <QJsonObject>
+#include <QStringList>
 
 class ClientWorker : public QObject
 {
@@ -20,8 +22,10 @@ public:
     void setUserName(const QString &name);
 
 signals:
-    // 收到服务器消息（已解析出 text 内容）
-    void receivedMessage(const QString &text, const QString &type);
+    // 收到聊天消息（sender 为发送者昵称，text 为消息正文）
+    void receivedMessage(const QString &sender, const QString &text);
+    // 收到服务器下发的在线用户列表
+    void userListReceived(const QStringList &users);
     // 连接成功
     void connected();
     // 断开连接
@@ -40,6 +44,9 @@ private slots:
     void onError(QAbstractSocket::SocketError socketError);
 
 private:
+    // 把 JSON 对象通过 socket 发给服务器
+    void sendJson(const QJsonObject &message);
+
     QTcpSocket *m_clientSocket;
     QString m_userName;
 };

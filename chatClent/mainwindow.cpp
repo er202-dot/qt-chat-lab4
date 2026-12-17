@@ -24,6 +24,8 @@ MainWindow::MainWindow(QWidget *parent)
             this, &MainWindow::onDisconnected);
     connect(m_client, &ClientWorker::receivedMessage,
             this, &MainWindow::onReceivedMessage);
+    connect(m_client, &ClientWorker::userListReceived,
+            this, &MainWindow::onUserListReceived);
     connect(m_client, &ClientWorker::errorOccurred,
             this, &MainWindow::onErrorOccurred);
 }
@@ -83,6 +85,7 @@ void MainWindow::on_loginoutButton_clicked()
 void MainWindow::onConnected()
 {
     ui->roomtextEdit->append("成功连接到服务器");
+    // 用户列表由服务器下发 userlist 后自动填充
     ui->stackedWidget->setCurrentWidget(ui->chatPage);
 }
 
@@ -91,10 +94,20 @@ void MainWindow::onDisconnected()
     ui->roomtextEdit->append("已与服务器断开连接");
 }
 
-void MainWindow::onReceivedMessage(const QString &text, const QString &type)
+void MainWindow::onReceivedMessage(const QString &sender, const QString &text)
 {
-    Q_UNUSED(type); // 基本通讯阶段暂不区分类型
-    ui->roomtextEdit->append(text);
+    // 有发送者就显示 "昵称：内容"，服务器系统消息则原样显示
+    if (sender.isEmpty())
+        ui->roomtextEdit->append(text);
+    else
+        ui->roomtextEdit->append(sender + "：" + text);
+}
+
+void MainWindow::onUserListReceived(const QStringList &users)
+{
+    // 整表刷新在线用户列表
+    ui->userlistWidget->clear();
+    ui->userlistWidget->addItems(users);
 }
 
 void MainWindow::onErrorOccurred(const QString &err)

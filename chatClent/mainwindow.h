@@ -26,7 +26,8 @@ private slots:
     // ClientWorker 相关槽
     void onConnected();
     void onDisconnected();
-    void onReceivedMessage(const QString &text, const QString &type);
+    void onReceivedMessage(const QString &sender, const QString &text);
+    void onUserListReceived(const QStringList &users);
     void onErrorOccurred(const QString &err);
 
 private:

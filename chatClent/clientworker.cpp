@@ -1,5 +1,6 @@
 #include "clientworker.h"
 #include <QDataStream>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonDocument>
 
@@ -40,20 +41,24 @@ void ClientWorker::setUserName(const QString &name)
 
 void ClientWorker::sendMessage(const QString &text, const QString &type)
 {
+    if (text.isEmpty())
+        return;
+
+    QJsonObject message;
+    message["type"] = type;
+    message["sender"] = m_userName;
+    message["text"] = text;
+    sendJson(message);
+}
+
+void ClientWorker::sendJson(const QJsonObject &message)
+{
     if (m_clientSocket->state() != QAbstractSocket::ConnectedState)
         return;
 
-    if (!text.isEmpty()) {
-        QDataStream clientStream(m_clientSocket);
-        clientStream.setVersion(QDataStream::Qt_6_11);
-
-        QJsonObject message;
-        message["type"] = type;
-        message["sender"] = m_userName;
-        message["text"] = text;
-
-        clientStream << QJsonDocument(message).toJson();
-    }
+    QDataStream clientStream(m_clientSocket);
+    clientStream.setVersion(QDataStream::Qt_6_11);
+    clientStream << QJsonDocument(message).toJson();
 }
 
 void ClientWorker::onReadyRead()
@@ -70,10 +75,20 @@ void ClientWorker::onReadyRead()
             QJsonParseError err;
             QJsonDocument doc = QJsonDocument::fromJson(jsonData, &err);
             if (err.error == QJsonParseError::NoError && doc.isObject()) {
-                QJsonObject obj = doc.object();
-                QString type = obj.value("type").toString();
-                QString text = obj.value("text").toString();
-                emit receivedMessage(text, type);
+                const QJsonObject obj = doc.object();
+                const QString type = obj.value("type").toString();
+                if (type == "userlist") {
+                    // 用户列表：服务器下发 {"type":"userlist","userlist":["a","b"]}
+                    QStringList users;
+                    const QJsonArray userArray = obj.value("userlist").toArray();
+                    for (const QJsonValue &value : userArray)
+                        users.append(value.toString());
+                    emit userListReceived(users);
+                } else {
+                    // 聊天消息：{"type":"message","sender":"张三","text":"你好"}
+                    emit receivedMessage(obj.value("sender").toString(),
+                                         obj.value("text").toString());
+                }
             }
         } else {
             break;
@@ -83,6 +98,12 @@ void ClientWorker::onReadyRead()
 
 void ClientWorker::onConnected()
 {
+    // 连上服务器后先发 login，服务器据此记录昵称并下发用户列表
+    QJsonObject login;
+    login["type"] = "login";
+    login["username"] = m_userName;
+    sendJson(login);
+
     emit connected();
 }
 
